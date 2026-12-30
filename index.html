@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>luna · ai & 3d lab</title>
+<meta name="claude:search" content="A minimal personal site for luna, an AI and real-time 3D lab. A single realistic moon floats in black space, lit to match the actual moon phase over Seoul right now. Visitors drag the moon to turn it and open lists of 3D experiments and AI artworks while the moon glides aside.">
+<meta name="description" content="언리얼 FX 아티스트의 실시간 3D · AI 실험실">
+<meta property="og:title" content="luna · ai & 3d lab">
+<meta property="og:description" content="언리얼 FX 아티스트의 실시간 3D · AI 실험실">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" href="assets/seal.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="assets/moon_color.jpg" crossorigin>
+<link rel="preload" as="image" href="assets/moon_relief.jpg" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Gowun+Batang&family=IBM+Plex+Mono&display=swap">
+<style>
+:root{--ink:#0b0b0c;--hanji:#ece6da;--gray:#8a8a86;--pad:clamp(20px,3vw,44px);
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;--title:"Cormorant Garamond",Georgia,serif;--body:"Gowun Batang",AppleMyungjo,Batang,serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--ink)}
+body{color:var(--hanji);color-scheme:dark;font:16px/1.75 var(--body);word-break:keep-all;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,p,ul,figure{margin:0;padding:0;font-weight:400}
+ul{list-style:none}
+:focus-visible{outline:1px solid var(--hanji);outline-offset:4px}
+#sky{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity .9s}
+#sky.held{cursor:grabbing}
+
+nav{position:fixed;z-index:3;top:calc(var(--pad) - 12px);left:var(--pad);right:var(--pad);display:flex;flex-wrap:wrap;column-gap:28px;font:14px/1 var(--mono);color:var(--gray)}
+nav a{padding:15px 0;transition:color .25s}
+nav h1{font:inherit;margin-right:12px;display:flex}
+nav a:hover,nav h1 a,nav a[aria-current]{color:var(--hanji)}
+
+.foot{position:fixed;z-index:2;bottom:var(--pad);pointer-events:none}
+#mark{left:var(--pad)}
+#mark div{display:flex;align-items:center;gap:11px;font:700 21px/1 var(--title)}
+#mark img{width:26px;height:26px;display:block}
+#mark p{margin-top:12px;font-size:14px;line-height:1.5}
+#mark small{display:block;margin-top:3px;font:12px/1.5 var(--mono);color:var(--gray)}
+#phase{right:var(--pad);font:13px/1.5 var(--mono);color:var(--gray);text-align:right}
+
+section{position:fixed;z-index:1;left:var(--pad);top:104px;bottom:138px;width:min(54vw,780px);padding:8px 24px 48px 0;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#8a8a8655 transparent;
+  -webkit-mask:linear-gradient(transparent,#000 14px,#000 calc(100% - 44px),transparent);mask:linear-gradient(transparent,#000 14px,#000 calc(100% - 44px),transparent);
+  opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+section.on{opacity:1;visibility:visible;transition:opacity .7s .5s,visibility 0s}
+h2{font:500 clamp(44px,5vw,68px)/1 var(--title)}
+.lead{margin-top:16px;max-width:34em;color:var(--gray)}
+.year{margin-top:40px;font:13px/1 var(--mono);color:var(--gray)}
+#labs a{display:grid;grid-template-columns:64px 1fr;padding:18px 0;border-bottom:1px solid #8a8a8640}
+#labs time{font:13px/31px var(--mono);color:var(--gray)}
+#labs h3{font-size:20px;line-height:1.5;text-underline-offset:6px;text-decoration:underline transparent;transition:text-decoration-color .25s}
+#labs a:hover h3{text-decoration-color:var(--gray)}
+#labs p{font-size:15px;line-height:1.6;color:var(--gray)}
+#arts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 28px;margin-top:36px;align-items:start}
+#arts button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+#arts img{display:block;width:100%;height:auto}
+figcaption{display:grid;grid-template-columns:32px 1fr;margin-top:12px;font-size:15px;line-height:1.6}
+figcaption span{font:13px/24px var(--mono);color:var(--gray)}
+#about p+p{margin-top:1em}
+
+dialog{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:56px 16px 24px;border:0;background:#0b0b0cf5;color:var(--hanji)}
+dialog[open]{display:grid;place-items:center}
+dialog::backdrop{background:none}
+dialog img{max-width:100%;max-height:calc(100dvh - 80px);width:auto;height:auto;display:block}
+dialog button{position:fixed;top:6px;right:calc(var(--pad) - 12px);padding:15px 12px;border:0;background:none;color:var(--hanji);font:14px/1 var(--mono);cursor:pointer}
+
+nav,#mark{transition:opacity .9s}
+.loading nav,.loading #mark{opacity:0;visibility:hidden}
+.ready #sky{opacity:1}
+#phase{transition:opacity .9s}
+.ready.loading #phase{opacity:0}
+
+@media(max-width:760px){
+  nav{column-gap:22px}
+  nav h1{width:100%;margin:0}
+  nav h1 a{display:inline-block;padding-bottom:6px}
+  section{top:37dvh;bottom:0;right:var(--pad);width:auto;padding:12px 0 56px}
+  .foot{transition:opacity .4s}
+  .inside .foot{opacity:0}
+  #phase{left:var(--pad);right:auto;text-align:left}
+  .ready #mark{bottom:calc(var(--pad) + 34px)}
+}
+@media(max-width:480px){#arts{grid-template-columns:1fr}}
+@media(max-height:560px) and (min-width:761px){section{top:72px;bottom:16px}.inside #mark{opacity:0}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;transition-delay:0s!important}}
+</style>
+</head>
+<body class="loading">
+<canvas id="sky" role="img" aria-label="지금 서울에서 보이는 위상의 달. 끌어서 돌려 볼 수 있습니다."></canvas>
+
+<nav aria-label="메뉴">
+  <h1><a href="#home">luna · ai &amp; 3d lab</a></h1>
+  <a href="#lab">lab</a>
+  <a href="#works">works</a>
+  <a href="#about">about</a>
+  <a href="https://x.com/Luna_Ma_Ru" target="_blank" rel="noopener">x</a>
+</nav>
+
+<main>
+  <section id="p-lab" aria-label="lab">
+    <h2>Lab</h2>
+    <p class="lead">브라우저에서 바로 움직이는 실시간 3D 실험들입니다.</p>
+    <div id="labs"></div>
+  </section>
+  <section id="p-works" aria-label="works">
+    <h2>Works</h2>
+    <p class="lead">AI 작품 따라 만들기 시리즈입니다. 그림을 누르면 크게 볼 수 있습니다.</p>
+    <div id="arts"></div>
+  </section>
+  <section id="p-about" aria-label="about">
+    <h2>About</h2>
+    <div class="lead" id="about">
+      <!-- 소개 자리: 나중에 이 문단을 바꾸면 됩니다 -->
+      <p>언리얼 엔진과 후디니로 이펙트를 만드는 FX 아티스트입니다. 이곳은 실시간 3D와 AI를 실험하는 작업실입니다.</p>
+      <p>자세한 소개는 준비하고 있습니다.</p>
+    </div>
+  </section>
+</main>
+
+<div class="foot" id="mark">
+  <div><img src="assets/seal.svg" alt="">Luna · AI &amp; 3D Lab</div>
+  <p>달이 있어서 인류는 미래를 상상했다</p>
+  <small>moon data: NASA LRO / SVS</small>
+</div>
+<div class="foot" id="phase"></div>
+
+<dialog id="view" aria-label="작품 크게 보기"><button>close</button><img alt=""></dialog>
+
+<script>
+/* ───── 작품 목록: 여기에 한 줄씩 추가하면 됩니다 ───── */
+const LAB = [
+  { date: '2026.12.29', title: '눈 눌림 실험실', text: '공을 굴리면 파이고 솟고 무너지는 실시간 눈', url: 'https://sunhyoungvfx.github.io/claude/snow/' },
+  { date: '2026.12.26', title: '전구와 나방 300마리', text: '흔들리는 전구 주위를 나는 나방 떼, 네 가지 빛 (WebGPU)', url: 'https://sunhyoungvfx.github.io/claude/moths/' },
+  { date: '2026.12.22', title: '살아있는 풍경화', text: '붓터치로 그려지는 가을, 봄, 겨울 3D 풍경화', url: 'https://sunhyoungvfx.github.io/claude/living-painting/' },
+  { date: '2026.12.22', title: '1제곱미터의 초원', text: '바람, 서리, 씨앗을 손으로 다루는 잔디 디오라마', url: 'https://sunhyoungvfx.github.io/claude/meadow/' },
+];
+const WORKS = [ // w, h는 원본 이미지 크기
+  { title: '눈 내리는 밤의 한옥, 종이 부조 포스터', src: 'assets/hanok_poster.jpg', w: 864, h: 1152 },
+  { title: '배롱나무와 연잎 사이의 한옥 대문', src: 'assets/hanok_gate.jpg', w: 1728, h: 2160 },
+];
+
+{
+  const $ = s => document.querySelector(s);
+  const years = [...new Set(LAB.map(d => d.date.slice(0, 4)))];
+  $('#labs').innerHTML = years.map(y => `<p class="year">${y}</p><ul>` + LAB.filter(d => d.date.startsWith(y)).map(d =>
+    `<li><a href="${d.url}" target="_blank" rel="noopener"><time>${d.date.slice(5)}</time><div><h3>${d.title}</h3><p>${d.text}</p></div></a></li>`).join('') + '</ul>').join('');
+  $('#arts').innerHTML = WORKS.map((d, i) =>
+    `<figure><button data-i="${i}" aria-label="${d.title} 크게 보기"><img src="${d.src}" width="${d.w}" height="${d.h}" alt="${d.title}"></button><figcaption><span>${String(i + 1).padStart(2, '0')}</span>${d.title}</figcaption></figure>`).join('');
+
+  const view = $('#view');
+  $('#arts').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = WORKS[b.dataset.i], im = view.querySelector('img');
+    im.src = d.src; im.alt = d.title; view.showModal();
+  });
+  view.addEventListener('click', () => view.close());
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<script type="module">
+/* ───── 지금 서울의 달 ───── */
+const SEOUL = [37.57, 126.98], RAD = Math.PI / 180, $ = s => document.querySelector(s);
+
+function moonNow(now) {
+  const { fraction, phase, angle } = SunCalc.getMoonIllumination(now);
+  // 달의 북극이 하늘의 북쪽에서 기운 각도 (달의 자전축은 황도의 북극과 거의 같다)
+  const axis = t => {
+    const d = (t - Date.UTC(2000, 0, 1, 12)) / 864e5, e = 23.4397 * RAD;
+    const l = (218.316 + 13.176396 * d + 6.289 * Math.sin((134.963 + 13.064993 * d) * RAD)) * RAD;
+    const b = 5.128 * Math.sin((93.272 + 13.22935 * d) * RAD) * RAD;
+    const ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+    const dec = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
+    const h = -Math.PI / 2 - ra, sp = Math.sin(e), cp = Math.cos(e);
+    return Math.atan2(sp * Math.sin(h), cp * Math.cos(dec) - sp * Math.sin(dec) * Math.cos(h));
+  };
+  // 달이 지평선 아래에 있으면 마지막으로 보이던 순간의 기울기를 쓴다
+  let t = now, p = SunCalc.getMoonPosition(t, ...SEOUL);
+  for (let i = 0; i < 150 && p.altitude < 0; i++) { t = new Date(t - 6e5); p = SunCalc.getMoonPosition(t, ...SEOUL); }
+  return { fraction, phase, limb: angle - axis(now), tilt: axis(t) - p.parallacticAngle, inc: Math.acos(2 * fraction - 1) };
+}
+function phaseName(p) {
+  const near = (a, w = .017) => Math.abs(p - a) < w; // 약 12시간 이내
+  if (p < .017 || p > .983) return 'new moon';
+  if (near(.25)) return 'first quarter';
+  if (near(.5)) return 'full moon';
+  if (near(.75)) return 'last quarter';
+  return p < .25 ? 'waxing crescent' : p < .5 ? 'waxing gibbous' : p < .75 ? 'waning gibbous' : 'waning crescent';
+}
+let moon = moonNow(new Date());
+function label() {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).replaceAll('-', '.');
+  $('#phase').textContent = `${day} · ${phaseName(moon.phase)} · ${Math.round(moon.fraction * 100)}%`;
+}
+label();
+
+/* ───── 화면 전환 ───── */
+const PAGES = ['lab', 'works', 'about'];
+let page = 'home', onPage = () => {};
+function route() {
+  const h = location.hash.slice(1);
+  page = PAGES.includes(h) ? h : 'home';
+  document.body.classList.toggle('inside', page !== 'home');
+  for (const p of PAGES) {
+    $('#p-' + p).classList.toggle('on', p === page);
+    const a = $(`nav a[href="#${p}"]`);
+    p === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  }
+  onPage();
+}
+addEventListener('hashchange', route);
+const reveal = () => document.body.classList.remove('loading');
+
+/* ───── 달 ───── */
+try {
+  const T = await import('three');
+  const canvas = $('#sky'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setClearColor(0x0b0b0c); renderer.autoClear = false;
+
+  const loader = new T.TextureLoader();
+  const [color, relief] = await Promise.all(['color', 'relief'].map(n => loader.loadAsync(`assets/moon_${n}.jpg`)));
+  for (const t of [color, relief]) { t.wrapS = T.RepeatWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); }
+  color.colorSpace = T.SRGBColorSpace; relief.colorSpace = T.NoColorSpace;
+
+  const uni = { map: { value: color }, relief: { value: relief }, sun: { value: new T.Vector3() }, eye: { value: new T.Vector3() }, earth: { value: 0 } };
+  const mat = new T.ShaderMaterial({
+    uniforms: uni,
+    vertexShader: `
+      uniform sampler2D relief; varying vec2 vUv; varying vec3 vP;
+      void main(){
+        vUv = uv; vP = position;
+        float h = textureLod(relief, uv, 3.).b - .42;          // 메시 변형은 실제 높이만큼만 아주 약하게
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position * (1. + h * .0114), 1.);
+      }`,
+    fragmentShader: `
+      uniform sampler2D map, relief; uniform vec3 sun, eye; uniform float earth;
+      varying vec2 vUv; varying vec3 vP;
+      const float RELIEF = 1.7, HEIGHT = .01144 * RELIEF;
+      void main(){
+        vec3 G = normalize(vP), V = normalize(eye - vP);
+        float c = max(length(G.xz), .02);
+        vec3 E = vec3(G.z, 0., -G.x) / c, N = cross(G, E);
+        vec3 r = texture2D(relief, vUv).rgb;
+        vec2 s = (r.rg - .50196) * .8 * RELIEF * smoothstep(.02, .12, c);
+        vec3 n = normalize(G - E * s.x - N * s.y);
+        vec3 albedo = texture2D(map, vUv).rgb;
+
+        // 거친 달 먼지의 반사: Hapke 모델의 뼈대인 Lommel-Seeliger에 Lambert를 조금 섞은 달 표면식
+        float g = dot(G, sun), mu0 = max(dot(n, sun), 0.), mu = max(dot(n, V), .04);
+        float lit = mix(mu0, 2. * mu0 / (mu0 + mu), .5) * smoothstep(-.045, .012, g);
+
+        // 명암 경계에서 크레이터 벽이 드리우는 그림자
+        if (g > -.05 && g < .42 && lit > 0.) {
+          vec2 dir = vec2(dot(sun, E) / c / 6.28318, dot(sun, N) / 3.14159);
+          float open = 1., t = .0035;
+          for (int i = 0; i < 14; i++) {
+            float ray = r.b * HEIGHT + t * g + t * t * .5 + .00035;
+            float h = textureLod(relief, vUv + dir * t, 0.).b * HEIGHT;
+            open = min(open, 1. + (ray - h) / (t * .05 + .0002));
+            t *= 1.27;
+          }
+          lit *= clamp(open, 0., 1.);
+        }
+        vec3 col = albedo * lit * 1.75;
+        col += albedo * vec3(.45, .66, 1.) * earth * (.35 + .65 * max(dot(n, V), 0.));   // 지구가 되비춘 빛
+        col = 1. - exp(-col * 1.25);
+        gl_FragColor = vec4(col, 1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const ball = new T.Mesh(new T.SphereGeometry(1, 256, 128).rotateY(-Math.PI / 2), mat); // 경도 0도가 정면
+  const scene = new T.Scene().add(ball), cam = new T.PerspectiveCamera(18, 1, .01, 200);
+
+  /* 별 */
+  const stars = new T.Scene(), starCam = new T.PerspectiveCamera(50, 1, .1, 10);
+  {
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const pos = [], a = [];
+    for (let i = 0; i < 1500; i++) {
+      const z = rnd() * 2 - 1, th = rnd() * 6.2832, q = Math.sqrt(1 - z * z);
+      pos.push(q * Math.cos(th) * 5, z * 5, q * Math.sin(th) * 5); a.push(.09 + .4 * rnd() ** 4);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('a', new T.Float32BufferAttribute(a, 1));
+    stars.add(new T.Points(geo, new T.ShaderMaterial({
+      transparent: true, depthTest: false, uniforms: { px: { value: 1 } },
+      vertexShader: 'attribute float a; varying float v; uniform float px; void main(){ v = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = px * 1.6; }',
+      fragmentShader: 'varying float v; void main(){ gl_FragColor = vec4(.925, .902, .855, v * smoothstep(.5, .2, length(gl_PointCoord - .5))); }'
+    })));
+  }
+
+  /* 달의 자세와 빛 */
+  const Z = new T.Vector3(0, 0, 1), sunW = new T.Vector3(), tiltQ = new T.Quaternion(), userQ = new T.Quaternion(), ID = new T.Quaternion(), startDir = new T.Vector3();
+  function setMoon() {
+    const { limb, tilt, inc } = moon;
+    tiltQ.setFromAxisAngle(Z, tilt);
+    sunW.set(-Math.sin(limb) * Math.sin(inc), Math.cos(limb) * Math.sin(inc), Math.cos(inc)).applyQuaternion(tiltQ);
+    uni.earth.value = .009 + .024 * (1 - moon.fraction); // 달이 가늘수록 지구빛이 밝다
+    // 인트로는 햇빛이 비스듬히 드는 곳 위에서 출발한다
+    const ax = new T.Vector3().crossVectors(sunW, Z);
+    if (ax.lengthSq() < .003) ax.set(0, 1, 0);
+    startDir.copy(sunW).applyAxisAngle(ax.normalize(), 79 * RAD);
+  }
+  setMoon();
+
+  /* 구도: 달 중심 위치(cx, cy: 화면 비율), 반지름(r: 픽셀), 화각 */
+  let W = 1, H = 1;
+  function shot(p) {
+    const tall = W <= 760, home = p === 'home';
+    if (tall) return home ? { cx: .5, cy: .43, r: Math.min(W * .41, H * .27) } : { cx: .5, cy: .245, r: Math.min(W * .2, H * .095) };
+    return home ? { cx: .665, cy: .5, r: Math.min(H * .385, W * .29) } : { cx: .81, cy: .48, r: Math.min(H * .21, W * .135) };
+  }
+  const now = { cx: .5, cy: .5, r: 100, fov: 18, orbit: 1 };
+  let from = null, to = null, t0 = 0, span = 0, ease = x => x, dirty = true;
+  const inOut = x => x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2;
+  function go(sec) {
+    from = { ...now }; to = { ...shot(page), fov: 18, orbit: 1 }; t0 = performance.now(); span = calm ? 1 : sec * 1000; ease = inOut; wake();
+  }
+  function resize() {
+    W = innerWidth; H = innerHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, H, false);
+    starCam.aspect = W / H; starCam.updateProjectionMatrix();
+    stars.children[0].material.uniforms.px.value = renderer.getPixelRatio();
+    if (to) Object.assign(to, shot(page)); else Object.assign(now, shot(page));
+    wake();
+  }
+  const camDir = new T.Vector3(), inv = new T.Quaternion(), camQ = new T.Quaternion(), full = new T.Quaternion();
+  function draw() {
+    full.setFromUnitVectors(Z, startDir); camQ.slerpQuaternions(full, ID, now.orbit);
+    const f = H / 2 / Math.tan(now.fov * RAD / 2), D = Math.hypot(f / now.r, 1);
+    camDir.copy(Z).applyQuaternion(camQ);
+    cam.position.copy(camDir).multiplyScalar(D); cam.quaternion.copy(camQ);
+    cam.fov = now.fov; cam.aspect = W / H; cam.near = (D - 1) * .5; cam.far = D + 2;
+    cam.setViewOffset(W, H, (.5 - now.cx) * W, (.5 - now.cy) * H, W, H); // 렌즈만 옮겨 달이 찌그러지지 않는다
+    ball.quaternion.multiplyQuaternions(userQ, tiltQ);
+    inv.copy(ball.quaternion).invert();
+    uni.sun.value.copy(sunW).applyQuaternion(inv);
+    uni.eye.value.copy(cam.position).applyQuaternion(inv);
+    starCam.quaternion.copy(camQ); starCam.rotateY((now.cx - .5) * .12);
+    renderer.clear(); renderer.render(stars, starCam); renderer.render(scene, cam);
+  }
+
+  /* 끌어서 돌리기: 관성 뒤에 천천히 제자리로 */
+  const vel = new T.Vector2(), dq = new T.Quaternion(), axv = new T.Vector3();
+  let held = null, letGo = 0;
+  const turn = (dx, dy) => { const a = Math.hypot(dx, dy); if (a > 1e-6) userQ.premultiply(dq.setFromAxisAngle(axv.set(dy / a, dx / a, 0), a)).normalize(); };
+  canvas.addEventListener('pointerdown', e => { if (held) return; held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; vel.set(0, 0); canvas.setPointerCapture(e.pointerId); canvas.classList.add('held'); });
+  canvas.addEventListener('pointermove', e => {
+    if (e.pointerId !== held?.id) return;
+    const dx = (e.clientX - held.x) / now.r, dy = (e.clientY - held.y) / now.r, dt = Math.max(e.timeStamp - held.t, 4) / 1000;
+    turn(dx, dy); vel.lerp(axv.set(dx / dt, dy / dt, 0), .35); vel.clampLength(0, 5);
+    Object.assign(held, { x: e.clientX, y: e.clientY, t: e.timeStamp }); wake();
+  });
+  const drop = e => { if (e.pointerId !== held?.id) return; if (e.timeStamp - held.t > 90) vel.set(0, 0); held = null; letGo = performance.now(); canvas.classList.remove('held'); wake(); };
+  canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
+
+  /* 움직임이 있을 때만 그린다 */
+  let running = false, last = 0;
+  function wake() { dirty = true; if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); } }
+  function tick(t) {
+    const dt = Math.min(Math.max(t - last, 0) / 1000, .05); last = t; dirty = false;
+    if (to) {
+      const x = Math.min(Math.max(t - t0, 0) / span, 1), k = ease(x);
+      for (const n in to) now[n] = n === 'r' ? from.r * (to.r / from.r) ** k : from[n] + (to[n] - from[n]) * k;
+      if (x >= 1) to = null;
+    }
+    if (!held) {
+      if (vel.length() > .002) { turn(vel.x * dt, vel.y * dt); vel.multiplyScalar(Math.exp(-2.4 * dt)); } else vel.set(0, 0);
+      const off = userQ.angleTo(ID);
+      if (off > .0008) userQ.slerp(ID, 1 - Math.exp(-1.1 * T.MathUtils.smoothstep(t - letGo, 500, 2600) * dt)); else userQ.identity();
+    }
+    draw();
+    running = dirty || !!to || !held && (vel.length() > 0 || userQ.angleTo(ID) > 0);
+    if (running) requestAnimationFrame(tick);
+  }
+
+  onPage = () => go(1.2);
+  resize(); addEventListener('resize', resize);
+  setInterval(() => { moon = moonNow(new Date()); label(); setMoon(); wake(); }, 60000);
+  route();
+  if (page === 'home' && !calm) {   // 인트로: 표면 가까이에서 3초 동안 뒤로
+    Object.assign(now, { cx: .5, cy: .5, r: Math.max(H * 1.5, W * .9), fov: 52, orbit: 0 });
+    from = { ...now }; to = { ...shot('home'), fov: 18, orbit: 1 }; t0 = performance.now() + 150; span = 3000; ease = inOut;
+    setTimeout(reveal, 2300);
+  } else { Object.assign(now, shot(page)); to = null; reveal(); }
+  renderer.compile(scene, cam); wake();
+  document.body.classList.add('ready');
+} catch (e) {
+  console.warn('3D 화면을 열지 못했습니다.', e); // 그래도 글과 작품은 볼 수 있게
+  route(); reveal();
+}
+</script>
+</body>
+</html>
