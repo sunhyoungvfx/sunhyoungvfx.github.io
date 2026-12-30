@@ -88,7 +88,7 @@ nav,#mark{transition:opacity .9s}
 </style>
 </head>
 <body class="loading">
-<canvas id="sky" role="img" aria-label="지금 서울에서 보이는 위상의 달. 끌어서 돌려 볼 수 있습니다."></canvas>
+<canvas id="sky" role="img" aria-label="오늘 위상의 달. 끌어서 돌려 볼 수 있습니다."></canvas>
 
 <nav aria-label="메뉴">
   <h1><a href="#home">luna · ai &amp; 3d lab</a></h1>
@@ -161,8 +161,9 @@ const WORKS = [ // w, h는 원본 이미지 크기
 <script src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
 <script type="module">
-/* ───── 지금 서울의 달 ───── */
-const SEOUL = [37.57, 126.98], RAD = Math.PI / 180, $ = s => document.querySelector(s);
+/* ───── 오늘의 달: 위상은 실제 날짜를 따르고 기울기는 고정 ───── */
+const RAD = Math.PI / 180, TILT = -28.9 * RAD, // TILT: 화면에서 달이 기운 각도. 시각과 상관없이 고정
+  $ = s => document.querySelector(s);
 
 function moonNow(now) {
   const { fraction, phase, angle } = SunCalc.getMoonIllumination(now);
@@ -176,10 +177,7 @@ function moonNow(now) {
     const h = -Math.PI / 2 - ra, sp = Math.sin(e), cp = Math.cos(e);
     return Math.atan2(sp * Math.sin(h), cp * Math.cos(dec) - sp * Math.sin(dec) * Math.cos(h));
   };
-  // 달이 지평선 아래에 있으면 마지막으로 보이던 순간의 기울기를 쓴다
-  let t = now, p = SunCalc.getMoonPosition(t, ...SEOUL);
-  for (let i = 0; i < 150 && p.altitude < 0; i++) { t = new Date(t - 6e5); p = SunCalc.getMoonPosition(t, ...SEOUL); }
-  return { fraction, phase, limb: angle - axis(now), tilt: axis(t) - p.parallacticAngle, inc: Math.acos(2 * fraction - 1) };
+  return { fraction, phase, limb: angle - axis(now), tilt: TILT, inc: Math.acos(2 * fraction - 1) };
 }
 function phaseName(p) {
   const near = (a, w = .017) => Math.abs(p - a) < w; // 약 12시간 이내
