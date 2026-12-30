@@ -274,23 +274,46 @@ try {
   const ball = new T.Mesh(new T.SphereGeometry(1, 256, 128).rotateY(-Math.PI / 2), mat); // 경도 0도가 정면
   const scene = new T.Scene().add(ball), cam = new T.PerspectiveCamera(18, 1, .01, 200);
 
-  /* 별 */
-  const stars = new T.Scene(), starCam = new T.PerspectiveCamera(50, 1, .1, 10);
+  /* 별: 저마다 거리가 다른 입자. 카메라가 움직이면 가까운 별일수록 많이 밀린다 */
+  const stars = new T.Scene(), starCam = new T.PerspectiveCamera(50, 1, .2, 100);
+  const su = { px: { value: 1 }, moon: { value: new T.Vector3() }, veil: { value: new T.Vector4() } }; // moon: 화면에서 달의 중심과 반지름
   {
+    const NEAR = 2.6, FAR = 45, COUNT = 3400;
     let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const pos = [], a = [];
-    for (let i = 0; i < 1500; i++) {
-      const z = rnd() * 2 - 1, th = rnd() * 6.2832, q = Math.sqrt(1 - z * z);
-      pos.push(q * Math.cos(th) * 5, z * 5, q * Math.sin(th) * 5); a.push(.09 + .4 * rnd() ** 4);
+    const pos = [], look = [];
+    for (let i = 0; i < COUNT; i++) {
+      const d = i < COUNT * .07 ? NEAR + 3.5 * rnd() : 6 + (FAR - 6) * rnd() ** .7;   // 가까운 별은 적게
+      const y = d * Math.tan(25 * RAD) * 1.45;
+      pos.push((rnd() * 2 - 1) * y * 2.4, (rnd() * 2 - 1) * y, -d);
+      const big = rnd() ** 14;                                                      // 큰 별은 드물게
+      look.push(.55 + .6 * rnd() ** 2 + 6.5 * big, .16 + .4 * rnd() ** 2 + .6 * big, rnd()); // 크기, 밝기, 색
     }
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('a', new T.Float32BufferAttribute(a, 1));
-    stars.add(new T.Points(geo, new T.ShaderMaterial({
-      transparent: true, depthTest: false, uniforms: { px: { value: 1 }, show: { value: 1 } },
-      vertexShader: 'attribute float a; varying float v; uniform float px; void main(){ v = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = px * 1.6; }',
-      fragmentShader: 'varying float v; uniform float show; void main(){ gl_FragColor = vec4(.925, .902, .855, show * v * smoothstep(.5, .2, length(gl_PointCoord - .5))); }'
-    })));
+    geo.setAttribute('look', new T.Float32BufferAttribute(look, 3));
+    const pts = new T.Points(geo, new T.ShaderMaterial({
+      transparent: true, depthTest: false, depthWrite: false, uniforms: su,
+      vertexShader: `
+        attribute vec3 look; uniform float px; varying vec4 c; varying float soft;
+        void main(){
+          vec4 v = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * v;
+          float d = max(-v.z, .3), size = look.x * (.8 + 2.6 / d) * px * 1.7, s = max(size, 2.);
+          gl_PointSize = min(s, 18. * px);
+          soft = smoothstep(2.5 * px, 6. * px, size);                       // 큰 별만 가장자리가 부드럽다
+          c = vec4(mix(vec3(.541, .541, .5255), vec3(.9255, .902, .8549), .35 + .65 * look.z),
+                   look.y * min(1., size * size / 4.) * smoothstep(.3, 1.2, -v.z));
+        }`,
+      fragmentShader: `
+        uniform vec3 moon; uniform vec4 veil; varying vec4 c; varying float soft;
+        void main(){
+          float q = length(gl_PointCoord - .5) * 2.;
+          float a = mix(smoothstep(1., .45, q), min(1., 1.5 * exp(-q * q * 9.)) + .16 * (1. - q) * (1. - q), soft);
+          a *= smoothstep(-1., 1., distance(gl_FragCoord.xy, moon.xy) - moon.z); // 달 뒤의 별은 가린다
+          a *= 1. - veil.w * smoothstep(veil.z + .06, veil.z - .06, dot(gl_FragCoord.xy, veil.xy)); // 글이 있는 쪽은 흐리게
+          gl_FragColor = vec4(c.rgb, c.a * max(a, 0.));
+        }`
+    }));
+    pts.frustumCulled = false; stars.add(pts);
   }
 
   /* 인트로 효과: 세 가지 색의 디더링 픽셀이 잘게 쪼개지며 실제 이미지로 바뀐다 */
@@ -338,12 +361,13 @@ try {
 
   /* 구도: 달 중심 위치(cx, cy: 화면 비율), 반지름(r: 픽셀), 화각 */
   let W = 1, H = 1;
-  function shot(p) {
+  const shot = p => ({ ...frame(p), veil: p === 'home' ? 0 : .78 }); // veil: 글 뒤의 별을 얼마나 흐리게 할지
+  function frame(p) {
     const tall = W <= 760, home = p === 'home';
     if (tall) return home ? { cx: .5, cy: .43, r: Math.min(W * .41, H * .27) } : { cx: .5, cy: .245, r: Math.min(W * .2, H * .095) };
     return home ? { cx: .665, cy: .5, r: Math.min(H * .385, W * .29) } : { cx: .81, cy: .48, r: Math.min(H * .21, W * .135) };
   }
-  const now = { cx: .5, cy: .5, r: 100, fov: 18, orbit: 1, fx: 0 }; // fx: 픽셀 효과의 세기
+  const now = { cx: .5, cy: .5, r: 100, fov: 18, orbit: 1, fx: 0, veil: 0 }; // fx: 픽셀 효과의 세기
   let from = null, to = null, t0 = 0, span = 0, ease = x => x, dirty = true;
   const inOut = x => x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2;
   function go(sec) {
@@ -353,7 +377,7 @@ try {
     W = innerWidth; H = innerHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, H, false);
     starCam.aspect = W / H; starCam.updateProjectionMatrix();
-    stars.children[0].material.uniforms.px.value = renderer.getPixelRatio();
+    su.px.value = renderer.getPixelRatio();
     if (to) Object.assign(to, shot(page)); else Object.assign(now, shot(page));
     wake();
   }
@@ -369,7 +393,12 @@ try {
     inv.copy(ball.quaternion).invert();
     uni.sun.value.copy(sunW).applyQuaternion(inv);
     uni.eye.value.copy(cam.position).applyQuaternion(inv);
-    starCam.quaternion.copy(camQ); starCam.rotateY((now.cx - .5) * .12);
+    // 별을 보는 카메라: 달이 화면에서 움직인 만큼 옆으로, 작아진 만큼 뒤로 물러난다
+    const back = .95 * Math.log(shot('home').r / now.r), pr = renderer.getPixelRatio();
+    starCam.position.set((.5 - now.cx) * 1.7 + camDir.x * 1.2 + sway.x, (now.cy - .5) * 1.7 + camDir.y * 1.2 + sway.y, back);
+    starCam.quaternion.slerpQuaternions(ID, camQ, .3);
+    W <= 760 ? su.veil.value.set(0, 1 / (H * pr), .62, now.veil) : su.veil.value.set(1 / (W * pr), 0, .6, now.veil);
+    su.moon.value.set(now.cx * W * pr, (1 - now.cy) * H * pr, now.r * pr);
     const p = Math.min((1 - now.fx) / .86, 1); // 달이 거의 다 멀어졌을 때 효과가 끝난다
     if (p < 1) {
       renderer.getDrawingBufferSize(fxu.res.value); const { x, y } = fxu.res.value;
@@ -379,9 +408,9 @@ try {
       renderer.setRenderTarget(target);
     } else if (target) { target.dispose(); target = null; }
     renderer.setClearColor(0x0b0b0c); renderer.clear(); // 그리는 대상에 맞는 색 공간으로 매번 다시 지정
-    if (p >= 1) { stars.children[0].material.uniforms.show.value = 1 - now.fx / .14; renderer.render(stars, starCam); } // 별은 효과가 끝난 뒤 떠오른다
     renderer.render(scene, cam);
     if (p < 1) { renderer.setRenderTarget(null); renderer.render(post, postCam); }
+    renderer.render(stars, starCam);
   }
 
   /* 끌어서 돌리기: 관성 뒤에 천천히 제자리로 */
@@ -398,6 +427,10 @@ try {
   const drop = e => { if (e.pointerId !== held?.id) return; if (e.timeStamp - held.t > 90) vel.set(0, 0); held = null; letGo = performance.now(); canvas.classList.remove('held'); wake(); };
   canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
 
+  /* 마우스를 따라 시점이 아주 조금 움직여 멈춰 있을 때도 별의 깊이가 느껴진다 */
+  const sway = new T.Vector2(), swayTo = new T.Vector2();
+  if (!calm) addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { swayTo.set((e.clientX / W - .5) * .3, (.5 - e.clientY / H) * .3); wake(); } });
+
   /* 움직임이 있을 때만 그린다 */
   let running = false, last = 0;
   function wake() { dirty = true; if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); } }
@@ -413,8 +446,9 @@ try {
       const off = userQ.angleTo(ID);
       if (off > .0008) userQ.slerp(ID, 1 - Math.exp(-1.1 * T.MathUtils.smoothstep(t - letGo, 500, 2600) * dt)); else userQ.identity();
     }
+    if (sway.distanceTo(swayTo) > .0004) sway.lerp(swayTo, 1 - Math.exp(-3.5 * dt)); else sway.copy(swayTo);
     draw();
-    running = dirty || !!to || !held && (vel.length() > 0 || userQ.angleTo(ID) > 0);
+    running = dirty || !sway.equals(swayTo) || !!to || !held && (vel.length() > 0 || userQ.angleTo(ID) > 0);
     if (running) requestAnimationFrame(tick);
   }
 
@@ -423,7 +457,7 @@ try {
   setInterval(() => { moon = moonNow(new Date()); label(); setMoon(); wake(); }, 60000);
   route();
   if (page === 'home' && !calm) {   // 인트로: 표면 가까이에서 3초 동안 뒤로
-    Object.assign(now, { cx: .5, cy: .5, r: Math.max(H * 2, W * 1.2), fov: 52, orbit: 0, fx: 1 });
+    Object.assign(now, { cx: .5, cy: .5, r: Math.max(H * 2, W * 1.2), fov: 52, orbit: 0, fx: 1, veil: 0 });
     from = { ...now }; to = { ...shot('home'), fov: 18, orbit: 1, fx: 0 }; t0 = performance.now() + 150; span = 3000; ease = inOut;
     setTimeout(reveal, 2300);
   } else { Object.assign(now, shot(page)); to = null; reveal(); }
