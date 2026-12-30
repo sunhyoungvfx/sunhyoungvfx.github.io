@@ -367,7 +367,8 @@ try {
   const shot = p => ({ ...frame(p), veil: p === 'home' ? 0 : .78, yaw: YAW[p] }); // veil: 글 뒤의 별을 얼마나 흐리게 할지
   function frame(p) {
     const tall = W <= 760, home = p === 'home';
-    if (tall) return home ? { cx: .5, cy: .43, r: Math.min(W * .41, H * .27) } : { cx: .5, cy: .245, r: Math.min(W * .2, H * .095) };
+    const small = Math.min(W * .2, H * .095); // 휴대폰 안쪽 페이지의 달. 오른쪽 여백에 맞춰 붙인다
+    if (tall) return home ? { cx: .5, cy: .43, r: Math.min(W * .41, H * .27) } : { cx: 1 - (small + 24) / W, cy: .245, r: small };
     return home ? { cx: .665, cy: .5, r: Math.min(H * .385, W * .29) } : { cx: .81, cy: .48, r: Math.min(H * .21, W * .135) };
   }
   const now = { cx: .5, cy: .5, r: 100, fov: 18, orbit: 1, fx: 0, veil: 0, yaw: 0 }; // fx: 픽셀 효과의 세기
