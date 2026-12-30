@@ -218,7 +218,7 @@ try {
   const T = await import('three');
   const canvas = $('#sky'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setClearColor(0x0b0b0c); renderer.autoClear = false;
+  renderer.autoClear = false;
 
   const loader = new T.TextureLoader();
   const [color, relief] = await Promise.all(['color', 'relief'].map(n => loader.loadAsync(`assets/moon_${n}.jpg`)));
@@ -287,11 +287,40 @@ try {
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     geo.setAttribute('a', new T.Float32BufferAttribute(a, 1));
     stars.add(new T.Points(geo, new T.ShaderMaterial({
-      transparent: true, depthTest: false, uniforms: { px: { value: 1 } },
+      transparent: true, depthTest: false, uniforms: { px: { value: 1 }, show: { value: 1 } },
       vertexShader: 'attribute float a; varying float v; uniform float px; void main(){ v = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = px * 1.6; }',
-      fragmentShader: 'varying float v; void main(){ gl_FragColor = vec4(.925, .902, .855, v * smoothstep(.5, .2, length(gl_PointCoord - .5))); }'
+      fragmentShader: 'varying float v; uniform float show; void main(){ gl_FragColor = vec4(.925, .902, .855, show * v * smoothstep(.5, .2, length(gl_PointCoord - .5))); }'
     })));
   }
+
+  /* 인트로 효과: 세 가지 색의 디더링 픽셀이 잘게 쪼개지며 실제 이미지로 바뀐다 */
+  const post = new T.Scene(), postCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const fxu = { tex: { value: null }, res: { value: new T.Vector2() }, u: { value: 2 }, p: { value: 0 } };
+  let target = null;
+  post.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    uniforms: fxu, depthTest: false, depthWrite: false,
+    vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `
+      uniform sampler2D tex; uniform vec2 res; uniform float u, p;
+      float hash(vec2 c){ vec3 q = fract(vec3(c.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float b2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
+      float bayer(vec2 a){ return (b2(a * .25) * .25 + b2(a * .5)) * .25 + b2(a) + .0078; }
+      vec3 look(vec2 px){ return linearToOutputTexel(vec4(texture2D(tex, px / res).rgb, 1.)).rgb; }
+      void main(){
+        vec2 f = gl_FragCoord.xy;
+        // 칸마다 조금씩 다른 순간에 4칸 -> 2칸 -> 1칸 -> 원본으로 쪼개진다
+        float s = 4. * u; vec2 c = floor(f / s);
+        if (p > .10 + .34 * hash(c)) { s = 2. * u; c = floor(f / s);
+          if (p > .36 + .32 * hash(c + 7.)) { s = u; c = floor(f / s);
+            if (p > .62 + .36 * hash(c + 19.)) { gl_FragColor = vec4(look(f), 1.); return; } } }
+        vec2 m = (c + .5) * s, o = vec2(s * .25, -s * .25);
+        vec3 col = (look(m + o.xx) + look(m + o.xy) + look(m + o.yx) + look(m + o.yy)) * .25;
+        float v = clamp((dot(col, vec3(.3, .59, .11)) - .07) * 1.45, 0., 1.);
+        float k = floor(v * 2. + bayer(c) * .98);
+        vec3 dots = k < .5 ? vec3(.0431, .0431, .0471) : k < 1.5 ? vec3(.541, .541, .5255) : vec3(.9255, .902, .8549);
+        gl_FragColor = vec4(mix(dots, col, smoothstep(.55, .95, p)), 1.);
+      }`
+  })));
 
   /* 달의 자세와 빛 */
   const Z = new T.Vector3(0, 0, 1), sunW = new T.Vector3(), tiltQ = new T.Quaternion(), userQ = new T.Quaternion(), ID = new T.Quaternion(), startDir = new T.Vector3();
@@ -314,11 +343,11 @@ try {
     if (tall) return home ? { cx: .5, cy: .43, r: Math.min(W * .41, H * .27) } : { cx: .5, cy: .245, r: Math.min(W * .2, H * .095) };
     return home ? { cx: .665, cy: .5, r: Math.min(H * .385, W * .29) } : { cx: .81, cy: .48, r: Math.min(H * .21, W * .135) };
   }
-  const now = { cx: .5, cy: .5, r: 100, fov: 18, orbit: 1 };
+  const now = { cx: .5, cy: .5, r: 100, fov: 18, orbit: 1, fx: 0 }; // fx: 픽셀 효과의 세기
   let from = null, to = null, t0 = 0, span = 0, ease = x => x, dirty = true;
   const inOut = x => x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2;
   function go(sec) {
-    from = { ...now }; to = { ...shot(page), fov: 18, orbit: 1 }; t0 = performance.now(); span = calm ? 1 : sec * 1000; ease = inOut; wake();
+    from = { ...now }; to = { ...shot(page), fov: 18, orbit: 1, fx: 0 }; t0 = performance.now(); span = calm ? 1 : sec * 1000; ease = inOut; wake();
   }
   function resize() {
     W = innerWidth; H = innerHeight;
@@ -341,7 +370,18 @@ try {
     uni.sun.value.copy(sunW).applyQuaternion(inv);
     uni.eye.value.copy(cam.position).applyQuaternion(inv);
     starCam.quaternion.copy(camQ); starCam.rotateY((now.cx - .5) * .12);
-    renderer.clear(); renderer.render(stars, starCam); renderer.render(scene, cam);
+    const p = Math.min((1 - now.fx) / .86, 1); // 달이 거의 다 멀어졌을 때 효과가 끝난다
+    if (p < 1) {
+      renderer.getDrawingBufferSize(fxu.res.value); const { x, y } = fxu.res.value;
+      target ??= new T.WebGLRenderTarget(x, y, { type: T.HalfFloatType, samples: 4 });
+      if (target.width !== x || target.height !== y) target.setSize(x, y);
+      fxu.tex.value = target.texture; fxu.p.value = p; fxu.u.value = Math.max(1, Math.round(1.6 * renderer.getPixelRatio()));
+      renderer.setRenderTarget(target);
+    } else if (target) { target.dispose(); target = null; }
+    renderer.setClearColor(0x0b0b0c); renderer.clear(); // 그리는 대상에 맞는 색 공간으로 매번 다시 지정
+    if (p >= 1) { stars.children[0].material.uniforms.show.value = 1 - now.fx / .14; renderer.render(stars, starCam); } // 별은 효과가 끝난 뒤 떠오른다
+    renderer.render(scene, cam);
+    if (p < 1) { renderer.setRenderTarget(null); renderer.render(post, postCam); }
   }
 
   /* 끌어서 돌리기: 관성 뒤에 천천히 제자리로 */
@@ -383,11 +423,11 @@ try {
   setInterval(() => { moon = moonNow(new Date()); label(); setMoon(); wake(); }, 60000);
   route();
   if (page === 'home' && !calm) {   // 인트로: 표면 가까이에서 3초 동안 뒤로
-    Object.assign(now, { cx: .5, cy: .5, r: Math.max(H * 1.5, W * .9), fov: 52, orbit: 0 });
-    from = { ...now }; to = { ...shot('home'), fov: 18, orbit: 1 }; t0 = performance.now() + 150; span = 3000; ease = inOut;
+    Object.assign(now, { cx: .5, cy: .5, r: Math.max(H * 2, W * 1.2), fov: 52, orbit: 0, fx: 1 });
+    from = { ...now }; to = { ...shot('home'), fov: 18, orbit: 1, fx: 0 }; t0 = performance.now() + 150; span = 3000; ease = inOut;
     setTimeout(reveal, 2300);
   } else { Object.assign(now, shot(page)); to = null; reveal(); }
-  renderer.compile(scene, cam); wake();
+  renderer.compile(scene, cam); renderer.compile(post, postCam); wake();
   document.body.classList.add('ready');
 } catch (e) {
   console.warn('3D 화면을 열지 못했습니다.', e); // 그래도 글과 작품은 볼 수 있게
