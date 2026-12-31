@@ -34,10 +34,9 @@ nav a:hover,nav h1 a,nav a[aria-current]{color:var(--hanji)}
 
 .foot{position:fixed;z-index:2;bottom:var(--pad);pointer-events:none}
 #mark{left:var(--pad)}
-#mark div{display:flex;align-items:center;gap:11px;font:700 21px/1 var(--title)}
-#mark img{width:26px;height:26px;display:block}
-#mark p{margin-top:12px;font-size:14px;line-height:1.5}
-#mark small{display:block;margin-top:3px;font:12px/1.5 var(--mono);color:var(--gray)}
+#mark img{width:23px;height:23px;display:block}
+#mark p{display:flex;align-items:center;gap:7px;font-size:14px;line-height:1.5}
+#mark small{display:block;margin-top:5px;font:12px/1.5 var(--mono);color:var(--gray)}
 #phase{right:var(--pad);font:13px/1.5 var(--mono);color:var(--gray);display:flex;flex-direction:column;align-items:flex-end;gap:3px}
 #hint{opacity:0;transition:opacity 1.6s .6s}
 .ready:not(.loading) #hint{opacity:.62}
@@ -129,8 +128,7 @@ nav,#mark{transition:opacity .9s}
 </main>
 
 <div class="foot" id="mark">
-  <div><img src="assets/seal.svg" alt="">Luna · AI &amp; 3D Lab</div>
-  <p>달이 있어서 인류는 미래를 상상했다</p>
+  <p><img src="assets/seal.svg" alt="">달이 있어서 인류는 미래를 상상했다</p>
   <small>moon data: NASA LRO / SVS</small>
 </div>
 <div class="foot" id="phase"><span id="hint">Drag to Rotate</span><span id="today"></span></div>
