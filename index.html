@@ -28,7 +28,7 @@ ul{list-style:none}
 #sky.held{cursor:grabbing}
 
 nav{position:fixed;z-index:3;top:calc(var(--pad) - 12px);left:var(--pad);right:var(--pad);display:flex;flex-wrap:wrap;column-gap:28px;font:14px/1 var(--mono);color:var(--gray)}
-nav a{padding:15px 0;transition:color .25s}
+nav a,nav span{padding:15px 0;transition:color .25s}
 nav h1{font:inherit;margin-right:12px;display:flex}
 nav a:hover,nav h1 a,nav a[aria-current]{color:var(--hanji)}
 
@@ -92,20 +92,21 @@ nav,#mark{transition:opacity .9s}
 
 <nav aria-label="메뉴">
   <h1><a href="#home">luna · ai &amp; 3d lab</a></h1>
-  <a href="#lab">lab</a>
-  <a href="#works">works</a>
+  <a href="#code">code</a>
+  <a href="#image">image</a>
+  <span aria-disabled="true">unreal</span><!-- 페이지가 생기면 <a href="#unreal">로 바꾸고 PAGES에 추가 -->
   <a href="#about">about</a>
   <a href="https://x.com/Luna_Ma_Ru" target="_blank" rel="noopener">x</a>
 </nav>
 
 <main>
-  <section id="p-lab" aria-label="lab">
-    <h2>Lab</h2>
+  <section id="p-code" aria-label="code">
+    <h2>Code</h2>
     <p class="lead">브라우저에서 바로 움직이는 실시간 3D 실험들입니다.</p>
     <div id="labs"></div>
   </section>
-  <section id="p-works" aria-label="works">
-    <h2>Works</h2>
+  <section id="p-image" aria-label="image">
+    <h2>Image</h2>
     <p class="lead">AI 작품 따라 만들기 시리즈입니다. 그림을 누르면 크게 볼 수 있습니다.</p>
     <div id="arts"></div>
   </section>
@@ -130,29 +131,29 @@ nav,#mark{transition:opacity .9s}
 
 <script>
 /* ───── 작품 목록: 여기에 한 줄씩 추가하면 됩니다 ───── */
-const LAB = [
+const CODE = [
   { date: '2026.12.29', title: '눈 눌림 실험실', text: '공을 굴리면 파이고 솟고 무너지는 실시간 눈', url: 'https://sunhyoungvfx.github.io/claude/snow/' },
   { date: '2026.12.26', title: '전구와 나방 300마리', text: '흔들리는 전구 주위를 나는 나방 떼, 네 가지 빛 (WebGPU)', url: 'https://sunhyoungvfx.github.io/claude/moths/' },
   { date: '2026.12.22', title: '살아있는 풍경화', text: '붓터치로 그려지는 가을, 봄, 겨울 3D 풍경화', url: 'https://sunhyoungvfx.github.io/claude/living-painting/' },
   { date: '2026.12.22', title: '1제곱미터의 초원', text: '바람, 서리, 씨앗을 손으로 다루는 잔디 디오라마', url: 'https://sunhyoungvfx.github.io/claude/meadow/' },
 ];
-const WORKS = [ // w, h는 원본 이미지 크기
+const IMAGES = [ // w, h는 원본 이미지 크기
   { title: '눈 내리는 밤의 한옥, 종이 부조 포스터', src: 'assets/hanok_poster.jpg', w: 864, h: 1152 },
   { title: '배롱나무와 연잎 사이의 한옥 대문', src: 'assets/hanok_gate.jpg', w: 1728, h: 2160 },
 ];
 
 {
   const $ = s => document.querySelector(s);
-  const years = [...new Set(LAB.map(d => d.date.slice(0, 4)))];
-  $('#labs').innerHTML = years.map(y => `<p class="year">${y}</p><ul>` + LAB.filter(d => d.date.startsWith(y)).map(d =>
+  const years = [...new Set(CODE.map(d => d.date.slice(0, 4)))];
+  $('#labs').innerHTML = years.map(y => `<p class="year">${y}</p><ul>` + CODE.filter(d => d.date.startsWith(y)).map(d =>
     `<li><a href="${d.url}" target="_blank" rel="noopener"><time>${d.date.slice(5)}</time><div><h3>${d.title}</h3><p>${d.text}</p></div></a></li>`).join('') + '</ul>').join('');
-  $('#arts').innerHTML = WORKS.map((d, i) =>
+  $('#arts').innerHTML = IMAGES.map((d, i) =>
     `<figure><button data-i="${i}" aria-label="${d.title} 크게 보기"><img src="${d.src}" width="${d.w}" height="${d.h}" alt="${d.title}"></button><figcaption><span>${String(i + 1).padStart(2, '0')}</span>${d.title}</figcaption></figure>`).join('');
 
   const view = $('#view');
   $('#arts').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    const d = WORKS[b.dataset.i], im = view.querySelector('img');
+    const d = IMAGES[b.dataset.i], im = view.querySelector('img');
     im.src = d.src; im.alt = d.title; view.showModal();
   });
   view.addEventListener('click', () => view.close());
@@ -195,10 +196,10 @@ function label() {
 label();
 
 /* ───── 화면 전환 ───── */
-const PAGES = ['lab', 'works', 'about'];
+const PAGES = ['code', 'image', 'about'], OLD = { lab: 'code', works: 'image' }; // OLD: 예전 메뉴 주소도 열리게
 let page = 'home', onPage = () => {};
 function route() {
-  const h = location.hash.slice(1);
+  const id = location.hash.slice(1), h = OLD[id] ?? id;
   page = PAGES.includes(h) ? h : 'home';
   document.body.classList.toggle('inside', page !== 'home');
   for (const p of PAGES) {
@@ -363,7 +364,7 @@ try {
 
   /* 구도: 달 중심 위치(cx, cy: 화면 비율), 반지름(r: 픽셀), 화각 */
   let W = 1, H = 1;
-  const YAW = { home: 0, lab: 0, works: -.12, about: -.24 };   // 페이지마다 별을 보는 방향. 달의 각도와 크기는 바뀌지 않는다
+  const YAW = { home: 0, code: 0, image: -.12, about: -.24 };   // 페이지마다 별을 보는 방향. 달의 각도와 크기는 바뀌지 않는다
   const shot = p => ({ ...frame(p), veil: p === 'home' ? 0 : .78, yaw: YAW[p] }); // veil: 글 뒤의 별을 얼마나 흐리게 할지
   function frame(p) {
     const tall = W <= 760, home = p === 'home';
