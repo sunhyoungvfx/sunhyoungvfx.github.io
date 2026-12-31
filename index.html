@@ -38,7 +38,9 @@ nav a:hover,nav h1 a,nav a[aria-current]{color:var(--hanji)}
 #mark img{width:26px;height:26px;display:block}
 #mark p{margin-top:12px;font-size:14px;line-height:1.5}
 #mark small{display:block;margin-top:3px;font:12px/1.5 var(--mono);color:var(--gray)}
-#phase{right:var(--pad);font:13px/1.5 var(--mono);color:var(--gray);text-align:right}
+#phase{right:var(--pad);font:13px/1.5 var(--mono);color:var(--gray);display:flex;gap:26px}
+#hint{opacity:0;transition:opacity 1.6s .6s}
+.ready:not(.loading) #hint{opacity:.62}
 
 section{position:fixed;z-index:1;left:var(--pad);top:104px;bottom:138px;width:min(54vw,780px);padding:8px 24px 48px 0;overflow-y:auto;overscroll-behavior:contain;
   scrollbar-width:thin;scrollbar-color:#8a8a8655 transparent;
@@ -79,8 +81,8 @@ nav,#mark{transition:opacity .9s}
   section{top:37dvh;bottom:0;right:var(--pad);width:auto;padding:12px 0 56px}
   .foot{transition:opacity .4s}
   .inside .foot{opacity:0}
-  #phase{left:var(--pad);right:auto;text-align:left}
-  .ready #mark{bottom:calc(var(--pad) + 34px)}
+  #phase{left:var(--pad);right:auto;flex-direction:column;gap:3px}
+  .ready #mark{bottom:calc(var(--pad) + 58px)}
 }
 @media(max-width:480px){#arts{grid-template-columns:1fr}}
 @media(max-height:560px) and (min-width:761px){section{top:72px;bottom:16px}.inside #mark{opacity:0}}
@@ -125,7 +127,7 @@ nav,#mark{transition:opacity .9s}
   <p>달이 있어서 인류는 미래를 상상했다</p>
   <small>moon data: NASA LRO / SVS</small>
 </div>
-<div class="foot" id="phase"></div>
+<div class="foot" id="phase"><span id="hint">drag to rotate</span><span id="today"></span></div>
 
 <dialog id="view" aria-label="작품 크게 보기"><button>close</button><img alt=""></dialog>
 
@@ -188,7 +190,7 @@ function phaseName(p) {
 let moon = moonNow(new Date());
 function label() {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).replaceAll('-', '.');
-  $('#phase').textContent = `${day} · ${phaseName(moon.phase)} · ${Math.round(moon.fraction * 100)}%`;
+  $('#today').textContent = `${day} · ${phaseName(moon.phase)} · ${Math.round(moon.fraction * 100)}%`;
 }
 label();
 
