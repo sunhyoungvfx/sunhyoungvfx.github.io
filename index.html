@@ -28,7 +28,7 @@ ul{list-style:none}
 #sky.held{cursor:grabbing}
 
 nav{position:fixed;z-index:3;top:calc(var(--pad) - 12px);left:var(--pad);right:var(--pad);display:flex;flex-wrap:wrap;column-gap:28px;font:14px/1 var(--mono);color:var(--gray)}
-nav a,nav span{padding:15px 0;transition:color .25s}
+nav a{padding:15px 0;transition:color .25s}
 nav h1{font:inherit;margin-right:12px;display:flex}
 nav a:hover,nav h1 a,nav a[aria-current]{color:var(--hanji)}
 
@@ -50,11 +50,11 @@ section.on{opacity:1;visibility:visible;transition:opacity .7s .5s,visibility 0s
 h2{font:500 clamp(44px,5vw,68px)/1 var(--title)}
 .lead{margin-top:16px;max-width:34em;color:var(--gray)}
 .year{margin-top:40px;font:13px/1 var(--mono);color:var(--gray)}
-#labs a{display:grid;grid-template-columns:64px 1fr;padding:18px 0;border-bottom:1px solid #8a8a8640}
-#labs time{font:13px/31px var(--mono);color:var(--gray)}
-#labs h3{font-size:20px;line-height:1.5;text-underline-offset:6px;text-decoration:underline transparent;transition:text-decoration-color .25s}
-#labs a:hover h3{text-decoration-color:var(--gray)}
-#labs p{font-size:15px;line-height:1.6;color:var(--gray)}
+.list a{display:grid;grid-template-columns:64px 1fr;padding:18px 0;border-bottom:1px solid #8a8a8640}
+.list time{font:13px/31px var(--mono);color:var(--gray)}
+.list h3{font-size:20px;line-height:1.5;text-underline-offset:6px;text-decoration:underline transparent;transition:text-decoration-color .25s}
+.list a:hover h3{text-decoration-color:var(--gray)}
+.list p{font-size:15px;line-height:1.6;color:var(--gray)}
 #arts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 28px;margin-top:36px;align-items:start}
 #arts button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
 #arts img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover} /* 목록은 3:4로 통일, 크게 보기는 원본 비율 */
@@ -96,7 +96,7 @@ nav,#mark{transition:opacity .9s}
   <h1><a href="#home">luna · ai &amp; 3d lab</a></h1>
   <a href="#code">code</a>
   <a href="#image">image</a>
-  <span aria-disabled="true">unreal</span><!-- 페이지가 생기면 <a href="#unreal">로 바꾸고 PAGES에 추가 -->
+  <a href="#unreal">unreal</a>
   <a href="#about">about</a>
   <a href="https://x.com/Luna_Ma_Ru" target="_blank" rel="noopener">x</a>
 </nav>
@@ -105,12 +105,17 @@ nav,#mark{transition:opacity .9s}
   <section id="p-code" aria-label="code">
     <h2>Code</h2>
     <p class="lead">브라우저에서 바로 움직이는 인터랙티브 작품입니다.</p>
-    <div id="labs"></div>
+    <div id="labs" class="list"></div>
   </section>
   <section id="p-image" aria-label="image">
     <h2>Image</h2>
     <p class="lead">AI 작품 따라 만들기 시리즈입니다. 그림을 누르면 크게 볼 수 있습니다.</p>
     <div id="arts"></div>
+  </section>
+  <section id="p-unreal" aria-label="unreal">
+    <h2>Unreal</h2>
+    <p class="lead">언리얼엔진을 활용한 게임 테크 따라 만들기</p>
+    <div id="techs" class="list"></div>
   </section>
   <section id="p-about" aria-label="about">
     <h2>About</h2>
@@ -136,6 +141,8 @@ nav,#mark{transition:opacity .9s}
 const CODE = [
   { date: '2027.01.01', title: '낙화', text: '불을 붙이면 불씨가 바람을 타고 강물 위로 흩날리는 여섯 줄의 낙화', url: 'https://sunhyoungvfx.github.io/code/cc01-nakhwa/' },
 ];
+const UNREAL = [ // 예: { date: '2027.01.01', title: '제목', text: '한 줄 설명', url: 'https://...' },
+];
 const IMAGES = [ // w, h는 원본 이미지 크기
   { title: '눈 내리는 밤의 한옥, 종이 부조 포스터', src: 'assets/hanok_poster.jpg', w: 864, h: 1152 },
   { title: '배롱나무와 연잎 사이의 한옥 대문', src: 'assets/hanok_gate.jpg', w: 1728, h: 2160 },
@@ -143,9 +150,10 @@ const IMAGES = [ // w, h는 원본 이미지 크기
 
 {
   const $ = s => document.querySelector(s);
-  const years = [...new Set(CODE.map(d => d.date.slice(0, 4)))];
-  $('#labs').innerHTML = years.map(y => `<p class="year">${y}</p><ul>` + CODE.filter(d => d.date.startsWith(y)).map(d =>
+  const list = works => [...new Set(works.map(d => d.date.slice(0, 4)))].map(y => `<p class="year">${y}</p><ul>` + works.filter(d => d.date.startsWith(y)).map(d =>
     `<li><a href="${d.url}" target="_blank" rel="noopener"><time>${d.date.slice(5)}</time><div><h3>${d.title}</h3><p>${d.text}</p></div></a></li>`).join('') + '</ul>').join('');
+  $('#labs').innerHTML = list(CODE);
+  $('#techs').innerHTML = list(UNREAL);
   $('#arts').innerHTML = IMAGES.map((d, i) =>
     `<figure><button data-i="${i}" aria-label="${d.title} 크게 보기"><img src="${d.src}" width="${d.w}" height="${d.h}" alt="${d.title}"></button><figcaption><span>${String(i + 1).padStart(2, '0')}</span>${d.title}</figcaption></figure>`).join('');
 
@@ -195,7 +203,7 @@ function label() {
 label();
 
 /* ───── 화면 전환 ───── */
-const PAGES = ['code', 'image', 'about'], OLD = { lab: 'code', works: 'image' }; // OLD: 예전 메뉴 주소도 열리게
+const PAGES = ['code', 'image', 'unreal', 'about'], OLD = { lab: 'code', works: 'image' }; // OLD: 예전 메뉴 주소도 열리게
 let page = 'home', onPage = () => {};
 function route() {
   const id = location.hash.slice(1), h = OLD[id] ?? id;
@@ -363,7 +371,7 @@ try {
 
   /* 구도: 달 중심 위치(cx, cy: 화면 비율), 반지름(r: 픽셀), 화각 */
   let W = 1, H = 1;
-  const YAW = { home: 0, code: 0, image: -.12, about: -.24 };   // 페이지마다 별을 보는 방향. 달의 각도와 크기는 바뀌지 않는다
+  const YAW = { home: 0, code: 0, image: -.1, unreal: -.2, about: -.3 };   // 페이지마다 별을 보는 방향. 달의 각도와 크기는 바뀌지 않는다
   const shot = p => ({ ...frame(p), veil: p === 'home' ? 0 : .78, yaw: YAW[p] }); // veil: 글 뒤의 별을 얼마나 흐리게 할지
   function frame(p) {
     const tall = W <= 760, home = p === 'home';
